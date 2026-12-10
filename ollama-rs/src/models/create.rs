@@ -19,10 +19,6 @@ impl Ollama {
         &self,
         mut request: CreateModelRequest,
     ) -> crate::error::Result<CreateModelStatusStream> {
-        use tokio_stream::StreamExt;
-
-        use crate::error::OllamaError;
-
         request.stream = true;
 
         let url = format!("{}api/create", self.url_str());
@@ -37,25 +33,7 @@ impl Ollama {
             return Err(OllamaError::Other(res.text().await?));
         }
 
-        let stream = Box::new(res.bytes_stream().map(|res| match res {
-            Ok(bytes) => {
-                let res = serde_json::from_slice::<CreateModelStatus>(&bytes);
-                match res {
-                    Ok(res) => Ok(res),
-                    Err(e) => {
-                        let err =
-                            serde_json::from_slice::<crate::error::InternalOllamaError>(&bytes);
-                        match err {
-                            Ok(err) => Err(OllamaError::InternalError(err)),
-                            Err(_) => Err(OllamaError::from(e)),
-                        }
-                    }
-                }
-            }
-            Err(e) => Err(OllamaError::Other(format!("Failed to read response: {e}"))),
-        }));
-
-        Ok(std::pin::Pin::from(stream))
+        Ok(Box::pin(crate::generation::ndjson::records(res)))
     }
 
     /// Create a model with a single response, only the final status will be returned.

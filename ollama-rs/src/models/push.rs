@@ -21,9 +21,6 @@ impl Ollama {
         model_name: String,
         allow_insecure: bool,
     ) -> crate::error::Result<PushModelStatusStream> {
-        use crate::error::OllamaError;
-        use tokio_stream::StreamExt;
-
         let request = PushModelRequest {
             model_name,
             allow_insecure,
@@ -42,25 +39,7 @@ impl Ollama {
             return Err(OllamaError::Other(res.text().await?));
         }
 
-        let stream = Box::new(res.bytes_stream().map(|res| match res {
-            Ok(bytes) => {
-                let res = serde_json::from_slice::<PushModelStatus>(&bytes);
-                match res {
-                    Ok(res) => Ok(res),
-                    Err(e) => {
-                        let err =
-                            serde_json::from_slice::<crate::error::InternalOllamaError>(&bytes);
-                        match err {
-                            Ok(err) => Err(OllamaError::InternalError(err)),
-                            Err(_) => Err(e.into()),
-                        }
-                    }
-                }
-            }
-            Err(e) => Err(OllamaError::Other(format!("Failed to read response: {e}"))),
-        }));
-
-        Ok(std::pin::Pin::from(stream))
+        Ok(Box::pin(crate::generation::ndjson::records(res)))
     }
 
     /// Upload a model to a model library. Requires registering for ollama.ai and adding a public key first.

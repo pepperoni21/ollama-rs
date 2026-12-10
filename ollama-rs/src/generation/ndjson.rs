@@ -4,7 +4,7 @@ use tokio_stream::{Stream, StreamExt};
 
 use crate::error::{InternalOllamaError, OllamaError, Result};
 
-pub(super) fn records<T: DeserializeOwned + Send>(
+pub(crate) fn records<T: DeserializeOwned + Send>(
     res: reqwest::Response,
 ) -> impl Stream<Item = Result<T>> + Send {
     stream! {
