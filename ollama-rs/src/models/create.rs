@@ -25,7 +25,7 @@ impl Ollama {
 
         request.stream = true;
 
-        let url = format!("{}api/create", self.url_str());
+        let url = self.endpoint_url("api/create");
         let builder = self.reqwest_client.post(url);
 
         #[cfg(feature = "headers")]
@@ -63,7 +63,7 @@ impl Ollama {
         &self,
         request: CreateModelRequest,
     ) -> crate::error::Result<CreateModelStatus> {
-        let url = format!("{}api/create", self.url_str());
+        let url = self.endpoint_url("api/create");
         let builder = self.reqwest_client.post(url);
 
         #[cfg(feature = "headers")]

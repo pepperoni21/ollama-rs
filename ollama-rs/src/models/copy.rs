@@ -14,7 +14,7 @@ impl Ollama {
             destination,
         };
 
-        let url = format!("{}api/copy", self.url_str());
+        let url = self.endpoint_url("api/copy");
         let builder = self.reqwest_client.post(url);
 
         #[cfg(feature = "headers")]
