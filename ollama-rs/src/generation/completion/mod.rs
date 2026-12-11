@@ -36,7 +36,7 @@ impl Ollama {
 
         use crate::error::OllamaError;
 
-        let url = format!("{}api/generate", self.url_str());
+        let url = self.endpoint_url("api/generate");
         let builder = self.reqwest_client.post(url);
 
         #[cfg(feature = "headers")]
@@ -71,7 +71,7 @@ impl Ollama {
         &self,
         request: GenerationRequest<'_>,
     ) -> crate::error::Result<GenerationResponse> {
-        let url = format!("{}api/generate", self.url_str());
+        let url = self.endpoint_url("api/generate");
         let builder = self.reqwest_client.post(url);
 
         #[cfg(feature = "headers")]

@@ -14,7 +14,7 @@ impl Ollama {
         &self,
         request: SystemOneRequest,
     ) -> crate::error::Result<SystemOneResponse> {
-        let url = format!("{}v1/systemone", self.url_str());
+        let url = self.endpoint_url("v1/systemone");
         let builder = self.reqwest_client.post(url);
 
         #[cfg(feature = "headers")]

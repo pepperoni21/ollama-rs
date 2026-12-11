@@ -14,7 +14,7 @@ impl Ollama {
         &self,
         request: GenerateEmbeddingsRequest,
     ) -> crate::error::Result<GenerateEmbeddingsResponse> {
-        let url = format!("{}api/embed", self.url_str());
+        let url = self.endpoint_url("api/embed");
         let builder = self.reqwest_client.post(url);
 
         #[cfg(feature = "headers")]
