@@ -105,6 +105,7 @@ impl Ollama {
 
         let s = stream! {
             let mut result = String::new();
+            let mut thinking = String::new();
             let mut tool_calls = Vec::new();
 
             while let Some(item) = resp_stream.next().await {
@@ -116,9 +117,16 @@ impl Ollama {
                     }
                 };
                 result.push_str(&item.message.content);
+                if let Some(chunk) = &item.message.thinking {
+                    thinking.push_str(chunk);
+                }
 
                 if item.done {
                     item.message.content = std::mem::take(&mut result);
+                    // Thinking streams in pieces like the content does; keep all of it.
+                    if !thinking.is_empty() {
+                        item.message.thinking = Some(std::mem::take(&mut thinking));
+                    }
                     tool_calls.append(&mut item.message.tool_calls);
                     item.message.tool_calls = std::mem::take(&mut tool_calls);
                     history.lock().unwrap().push(item.message.clone());
