@@ -7,7 +7,7 @@ impl Ollama {
     pub async fn delete_model(&self, model_name: String) -> crate::error::Result<()> {
         let request = DeleteModelRequest { model_name };
 
-        let url = format!("{}api/delete", self.url_str());
+        let url = self.endpoint_url("api/delete");
         let builder = self.reqwest_client.delete(url);
 
         #[cfg(feature = "headers")]

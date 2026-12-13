@@ -232,6 +232,23 @@ impl Ollama {
     pub fn url_str(&self) -> &str {
         self.url.as_str()
     }
+
+    /// Builds the URL of an API endpoint (e.g. `api/chat`) under the base URL.
+    ///
+    /// The base URL is treated as a directory even without a trailing slash,
+    /// so `http://host/ollama` serves `api/chat` at
+    /// `http://host/ollama/api/chat` rather than `http://host/ollamaapi/chat`.
+    pub(crate) fn endpoint_url(&self, endpoint: &str) -> String {
+        let mut base = self.url.clone();
+        if !base.path().ends_with('/') {
+            let path = format!("{}/", base.path());
+            base.set_path(&path);
+        }
+        match base.join(endpoint) {
+            Ok(url) => url.into(),
+            Err(_) => format!("{}{}", self.url_str(), endpoint),
+        }
+    }
 }
 
 impl From<Url> for Ollama {
@@ -352,6 +369,25 @@ impl Default for OllamaBuilder {
             reqwest_client: None,
             #[cfg(feature = "headers")]
             request_headers: reqwest::header::HeaderMap::new(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Ollama;
+
+    #[test]
+    fn endpoint_url_keeps_the_base_path() {
+        let cases = [
+            ("http://127.0.0.1:11434", "http://127.0.0.1:11434/api/chat"),
+            ("http://127.0.0.1:11434/", "http://127.0.0.1:11434/api/chat"),
+            ("http://proxy/ollama", "http://proxy/ollama/api/chat"),
+            ("http://proxy/ollama/", "http://proxy/ollama/api/chat"),
+        ];
+        for (base, want) in cases {
+            let ollama = Ollama::try_new(base).unwrap();
+            assert_eq!(ollama.endpoint_url("api/chat"), want, "base {base}");
         }
     }
 }
