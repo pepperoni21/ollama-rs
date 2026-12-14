@@ -217,7 +217,7 @@ _Requires the `stream` feature._
 use ollama_rs::models::create::CreateModelRequest;
 use tokio_stream::StreamExt;
 
-let res = ollama.create_model_stream(CreateModelRequest::new("my_model".into())
+let mut res = ollama.create_model_stream(CreateModelRequest::new("my_model".into())
     .system("You're a chat bot.".into())
     .from_model("llama2:latest".into())).await.unwrap();
 
@@ -332,7 +332,7 @@ let mut coordinator = Coordinator::new(ollama, "qwen2.5:32b".to_string(), histor
     .add_tool(Calculator {});
 
 let resp = coordinator
-    .chat(vec![ChatMessage::user("What is the current oil price?")])
+    .chat(vec![ChatMessage::user("What is the current oil price?".to_string())])
     .await.unwrap();
 
 println!("{}", resp.message.content);
