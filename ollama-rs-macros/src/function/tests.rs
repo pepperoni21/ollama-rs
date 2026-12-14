@@ -207,6 +207,33 @@ fn extracts_description_and_parameter_docs() {
 }
 
 #[test]
+fn keeps_description_bullets_that_are_not_parameters() {
+    let input = parse_item(quote! {
+        /// Get the weather forecast.
+        ///
+        /// * Supports multi-day forecasts
+        /// * city - The city to look up
+        async fn get_weather(
+            city: String,
+        ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
+            Ok(city)
+        }
+    });
+
+    let docs = extract_docs(&input).expect("function should have docs");
+
+    assert_eq!(
+        docs.description,
+        "Get the weather forecast.\n\n* Supports multi-day forecasts"
+    );
+    assert_eq!(
+        docs.parameter_docs.get("city").map(String::as_str),
+        Some("The city to look up")
+    );
+    assert_eq!(docs.parameter_docs.len(), 1);
+}
+
+#[test]
 fn requires_async() {
     let output = expand(quote! {
         /// Say hello
