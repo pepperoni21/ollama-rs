@@ -8,7 +8,7 @@ pub mod completion;
 pub mod embeddings;
 pub mod images;
 #[cfg(feature = "stream")]
-mod ndjson;
+pub(crate) mod ndjson;
 pub mod parameters;
 pub mod systemone;
 pub mod tools;
