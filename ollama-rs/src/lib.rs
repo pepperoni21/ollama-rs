@@ -238,16 +238,24 @@ impl Ollama {
     /// The base URL is treated as a directory even without a trailing slash,
     /// so `http://host/ollama` serves `api/chat` at
     /// `http://host/ollama/api/chat` rather than `http://host/ollamaapi/chat`.
+    /// Any query string or fragment on the base URL is preserved.
     pub(crate) fn endpoint_url(&self, endpoint: &str) -> String {
-        let mut base = self.url.clone();
-        if !base.path().ends_with('/') {
-            let path = format!("{}/", base.path());
-            base.set_path(&path);
+        debug_assert!(
+            !endpoint.starts_with('/'),
+            "endpoint must be a relative path: {endpoint}"
+        );
+
+        let mut url = self.url.clone();
+        {
+            let mut segments = url
+                .path_segments_mut()
+                .expect("base URL must be a hierarchical URL");
+            // Drop the trailing empty segment left by a trailing slash so we
+            // don't introduce a double slash.
+            segments.pop_if_empty();
+            segments.extend(endpoint.split('/'));
         }
-        match base.join(endpoint) {
-            Ok(url) => url.into(),
-            Err(_) => format!("{}{}", self.url_str(), endpoint),
-        }
+        url.into()
     }
 }
 
@@ -384,6 +392,10 @@ mod tests {
             ("http://127.0.0.1:11434/", "http://127.0.0.1:11434/api/chat"),
             ("http://proxy/ollama", "http://proxy/ollama/api/chat"),
             ("http://proxy/ollama/", "http://proxy/ollama/api/chat"),
+            (
+                "http://proxy/ollama?token=abc",
+                "http://proxy/ollama/api/chat?token=abc",
+            ),
         ];
         for (base, want) in cases {
             let ollama = Ollama::try_new(base).unwrap();
