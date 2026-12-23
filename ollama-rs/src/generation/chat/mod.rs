@@ -188,6 +188,7 @@ pub struct ChatMessageResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(try_from = "RawChatMessageFinalResponseData")]
 pub struct ChatMessageFinalResponseData {
     /// Time spent generating the response
     pub total_duration: u64,
@@ -203,6 +204,49 @@ pub struct ChatMessageFinalResponseData {
     pub eval_count: u64,
     /// Time in nanoseconds spent generating the response
     pub eval_duration: u64,
+}
+
+/// Ollama omits every zero-valued metric from the response (`omitempty`), e.g.
+/// `prompt_eval_count` when the whole prompt was served from the cache. Parsing the
+/// metrics with required fields would make the flattened `final_data` fall back to
+/// `None` and drop the counts that are present.
+#[derive(Deserialize)]
+struct RawChatMessageFinalResponseData {
+    total_duration: Option<u64>,
+    load_duration: Option<u64>,
+    prompt_eval_count: Option<u64>,
+    prompt_eval_cached_count: Option<u64>,
+    prompt_eval_duration: Option<u64>,
+    eval_count: Option<u64>,
+    eval_duration: Option<u64>,
+}
+
+impl TryFrom<RawChatMessageFinalResponseData> for ChatMessageFinalResponseData {
+    type Error = &'static str;
+
+    fn try_from(raw: RawChatMessageFinalResponseData) -> Result<Self, Self::Error> {
+        // No metrics at all (intermediate chunks): keep `final_data` as `None`.
+        if raw.total_duration.is_none()
+            && raw.load_duration.is_none()
+            && raw.prompt_eval_count.is_none()
+            && raw.prompt_eval_cached_count.is_none()
+            && raw.prompt_eval_duration.is_none()
+            && raw.eval_count.is_none()
+            && raw.eval_duration.is_none()
+        {
+            return Err("no final response metrics");
+        }
+
+        Ok(Self {
+            total_duration: raw.total_duration.unwrap_or_default(),
+            load_duration: raw.load_duration.unwrap_or_default(),
+            prompt_eval_count: raw.prompt_eval_count.unwrap_or_default(),
+            prompt_eval_cached_count: raw.prompt_eval_cached_count,
+            prompt_eval_duration: raw.prompt_eval_duration.unwrap_or_default(),
+            eval_count: raw.eval_count.unwrap_or_default(),
+            eval_duration: raw.eval_duration.unwrap_or_default(),
+        })
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -288,4 +332,28 @@ pub enum MessageRole {
     System,
     #[serde(rename = "tool")]
     Tool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ChatMessageResponse;
+
+    // Ollama drops zero-valued metrics: a final chunk for a fully cached prompt has no
+    // `prompt_eval_count`.
+    #[test]
+    fn final_data_survives_omitted_prompt_eval_count() {
+        let line = r#"{"model":"qwen3","created_at":"2026-01-01T00:00:00Z","message":{"role":"assistant","content":""},"done_reason":"stop","done":true,"total_duration":1200000000,"load_duration":50000000,"prompt_eval_duration":0,"eval_count":42,"eval_duration":900000000}"#;
+        let response: ChatMessageResponse = serde_json::from_str(line).unwrap();
+        let data = response.final_data.expect("final_data present");
+        assert_eq!(data.eval_count, 42);
+        assert_eq!(data.prompt_eval_count, 0);
+        assert_eq!(data.total_duration, 1_200_000_000);
+    }
+
+    #[test]
+    fn intermediate_chunk_has_no_final_data() {
+        let line = r#"{"model":"qwen3","created_at":"2026-01-01T00:00:00Z","message":{"role":"assistant","content":"Hi"},"done":false}"#;
+        let response: ChatMessageResponse = serde_json::from_str(line).unwrap();
+        assert!(response.final_data.is_none());
+    }
 }
