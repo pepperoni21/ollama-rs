@@ -221,6 +221,19 @@ fn extract_docs(input: &ItemFn) -> Option<FunctionDocs> {
         })
         .collect::<Vec<String>>();
 
+    let param_names = input
+        .sig
+        .inputs
+        .iter()
+        .filter_map(|arg| match arg {
+            FnArg::Typed(pat_type) => match &*pat_type.pat {
+                Pat::Ident(name) => Some(name.ident.to_string()),
+                _ => None,
+            },
+            FnArg::Receiver(_) => None,
+        })
+        .collect::<Vec<_>>();
+
     let mut parameter_docs = HashMap::with_capacity(4);
 
     let mut lines = docs
@@ -229,15 +242,18 @@ fn extract_docs(input: &ItemFn) -> Option<FunctionDocs> {
         .map(str::trim)
         .skip_while(|s| s.is_empty())
         .filter(|line| {
-            if line.starts_with('*') && line.contains('-') {
-                let (param_name, param_doc) = line[1..].trim().split_once('-').unwrap();
+            // Only `* name - doc` lines that name an argument are parameter docs;
+            // any other bullet stays in the description.
+            if let Some((param_name, param_doc)) =
+                line.strip_prefix('*').and_then(|rest| rest.split_once('-'))
+            {
                 let param_name = param_name.trim();
-                let param_doc = param_doc.trim();
-                parameter_docs.insert(param_name.to_owned(), param_doc.to_owned());
-                false
-            } else {
-                true
+                if param_names.iter().any(|name| name == param_name) {
+                    parameter_docs.insert(param_name.to_owned(), param_doc.trim().to_owned());
+                    return false;
+                }
             }
+            true
         })
         .collect::<Vec<_>>();
 
