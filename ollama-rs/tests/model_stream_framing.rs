@@ -1,4 +1,4 @@
-//! Verifies that streamed model create and push statuses are framed by newline, not by HTTP chunk.
+//! Verifies that streamed model create, push, and pull statuses are framed by newline, not by HTTP chunk.
 //!
 //! Ollama streams these endpoints as newline-delimited JSON. A chunk may hold several records or
 //! cut a record in two, so the client must buffer bytes until a full line has arrived.
@@ -41,6 +41,24 @@ async fn create_stream_reads_a_record_split_across_http_chunks() {
 
     let status = stream.next().await.expect("a status").unwrap();
     assert_eq!(status.message, "creating system layer");
+    assert!(stream.next().await.is_none());
+
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn pull_stream_reads_a_record_without_trailing_newline() {
+    let body = "{\"status\":\"pulling manifest\"}";
+    let (addr, server) = serve_chunks(vec![body.as_bytes().to_vec()]).await;
+
+    let ollama = Ollama::try_new(format!("http://{addr}")).unwrap();
+    let mut stream = ollama
+        .pull_model_stream("ns/model:tag".into(), false)
+        .await
+        .unwrap();
+
+    let status = stream.next().await.expect("a status").unwrap();
+    assert_eq!(status.message, "pulling manifest");
     assert!(stream.next().await.is_none());
 
     server.await.unwrap();

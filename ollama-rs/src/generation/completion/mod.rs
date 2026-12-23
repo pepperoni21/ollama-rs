@@ -34,8 +34,6 @@ impl Ollama {
     ) -> crate::error::Result<GenerationResponseStream> {
         use tokio_stream::StreamExt;
 
-        use crate::error::OllamaError;
-
         let url = self.endpoint_url("api/generate");
         let builder = self.reqwest_client.post(url);
 
@@ -56,12 +54,8 @@ impl Ollama {
             ));
         }
 
-        let stream = super::ndjson::records(res).map(|record| match record {
-            Err(OllamaError::ReqwestError(err)) => Err(OllamaError::Other(format!(
-                "Failed to read response: {err}"
-            ))),
-            record => record.map(|response| vec![response]),
-        });
+        let stream =
+            super::ndjson::records(res).map(|record| record.map(|response| vec![response]));
         Ok(Box::pin(stream))
     }
 
