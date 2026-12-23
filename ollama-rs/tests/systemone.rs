@@ -11,6 +11,7 @@ const ELEPHANT_URL: &str = "https://images.pexels.com/photos/1054655/pexels-phot
 const TOMATO_URL: &str = "https://images.pexels.com/photos/39795138/pexels-photo-39795138.jpeg";
 
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 async fn test_system_one_choice() {
     let ollama = Ollama::default();
     let request =
@@ -46,6 +47,7 @@ async fn test_system_one_choice() {
 }
 
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 async fn test_system_one_multiple_questions() {
     let ollama = Ollama::default();
     let request = SystemOneRequest::builder(
@@ -122,6 +124,7 @@ async fn test_system_one_multiple_questions() {
 }
 
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 async fn test_system_one_keep_alive_and_array_state() {
     let ollama = Ollama::default();
     let request = SystemOneRequest::builder(
@@ -146,6 +149,7 @@ async fn test_system_one_keep_alive_and_array_state() {
 }
 
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 async fn test_system_one_with_image() {
     let ollama = Ollama::default();
     let elephant_bytes = reqwest::get(ELEPHANT_URL)

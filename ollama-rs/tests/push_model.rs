@@ -2,6 +2,7 @@ use ollama_rs::Ollama;
 use tokio_stream::StreamExt;
 
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 /// This test needs a local model named `test_model:latest` to work, and requires registering for ollama.ai and adding a public key first.
 /// The model name should be in the form of `<username>/<model>:<tag>`.
 async fn test_push_model() {

@@ -26,6 +26,7 @@ fn structured_prompt() -> Vec<ChatMessage> {
 }
 
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 async fn chat_structured_json_single() {
     let ollama = Ollama::default();
 
@@ -48,6 +49,7 @@ async fn chat_structured_json_single() {
 }
 
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 async fn chat_structured_json_stream() {
     let ollama = Ollama::default();
 

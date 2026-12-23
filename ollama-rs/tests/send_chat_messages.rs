@@ -14,6 +14,7 @@ use ollama_rs::{
 const PROMPT: &str = "Why is the sky blue?";
 
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 async fn test_send_chat_messages_stream() {
     let ollama = Ollama::default();
 
@@ -40,6 +41,7 @@ async fn test_send_chat_messages_stream() {
 }
 
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 async fn test_send_chat_messages() {
     let ollama = Ollama::default();
 
@@ -57,6 +59,7 @@ async fn test_send_chat_messages() {
 }
 
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 async fn test_send_chat_messages_with_history_stream() {
     let ollama = Ollama::default();
     let history = Arc::new(Mutex::new(vec![]));
@@ -89,6 +92,7 @@ async fn test_send_chat_messages_with_history_stream() {
 }
 
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 async fn test_send_chat_messages_with_history() {
     let ollama = Ollama::default();
     let mut history = vec![];
@@ -134,6 +138,7 @@ async fn test_send_chat_messages_with_history() {
 const IMAGE_URL: &str = "https://images.pexels.com/photos/1054655/pexels-photo-1054655.jpeg";
 
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 async fn test_send_chat_messages_with_images() {
     let ollama = Ollama::default();
 

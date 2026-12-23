@@ -3,6 +3,7 @@ use ollama_rs::{generation::completion::request::GenerationRequest, models::Mode
 const CODE_MODEL: &str = "granite-code:3b";
 
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 async fn typical_c_code_main() {
     const C_PREFIX: &str = "int m";
     const C_SUFFIX: &str = "(int argc, char **argv)";
