@@ -31,7 +31,7 @@ impl Ollama {
         let mut request = request;
         request.stream = true;
 
-        let url = format!("{}api/chat", self.url_str());
+        let url = self.endpoint_url("api/chat");
         let builder = self.reqwest_client.post(url);
 
         #[cfg(feature = "headers")]
@@ -57,7 +57,7 @@ impl Ollama {
         let mut request = request;
         request.stream = false;
 
-        let url = format!("{}api/chat", self.url_str());
+        let url = self.endpoint_url("api/chat");
         let builder = self.reqwest_client.post(url);
 
         #[cfg(feature = "headers")]

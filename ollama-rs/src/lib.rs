@@ -232,6 +232,31 @@ impl Ollama {
     pub fn url_str(&self) -> &str {
         self.url.as_str()
     }
+
+    /// Builds the URL of an API endpoint (e.g. `api/chat`) under the base URL.
+    ///
+    /// The base URL is treated as a directory even without a trailing slash,
+    /// so `http://host/ollama` serves `api/chat` at
+    /// `http://host/ollama/api/chat` rather than `http://host/ollamaapi/chat`.
+    /// Any query string or fragment on the base URL is preserved.
+    pub(crate) fn endpoint_url(&self, endpoint: &str) -> String {
+        debug_assert!(
+            !endpoint.starts_with('/'),
+            "endpoint must be a relative path: {endpoint}"
+        );
+
+        let mut url = self.url.clone();
+        {
+            let mut segments = url
+                .path_segments_mut()
+                .expect("base URL must be a hierarchical URL");
+            // Drop the trailing empty segment left by a trailing slash so we
+            // don't introduce a double slash.
+            segments.pop_if_empty();
+            segments.extend(endpoint.split('/'));
+        }
+        url.into()
+    }
 }
 
 impl From<Url> for Ollama {
@@ -352,6 +377,29 @@ impl Default for OllamaBuilder {
             reqwest_client: None,
             #[cfg(feature = "headers")]
             request_headers: reqwest::header::HeaderMap::new(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Ollama;
+
+    #[test]
+    fn endpoint_url_keeps_the_base_path() {
+        let cases = [
+            ("http://127.0.0.1:11434", "http://127.0.0.1:11434/api/chat"),
+            ("http://127.0.0.1:11434/", "http://127.0.0.1:11434/api/chat"),
+            ("http://proxy/ollama", "http://proxy/ollama/api/chat"),
+            ("http://proxy/ollama/", "http://proxy/ollama/api/chat"),
+            (
+                "http://proxy/ollama?token=abc",
+                "http://proxy/ollama/api/chat?token=abc",
+            ),
+        ];
+        for (base, want) in cases {
+            let ollama = Ollama::try_new(base).unwrap();
+            assert_eq!(ollama.endpoint_url("api/chat"), want, "base {base}");
         }
     }
 }

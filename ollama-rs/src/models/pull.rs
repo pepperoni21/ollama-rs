@@ -29,7 +29,7 @@ impl Ollama {
             stream: true,
         };
 
-        let url = format!("{}api/pull", self.url_str());
+        let url = self.endpoint_url("api/pull");
         let builder = self.reqwest_client.post(url);
 
         #[cfg(feature = "headers")]
@@ -98,7 +98,7 @@ impl Ollama {
             stream: false,
         };
 
-        let url = format!("{}api/pull", self.url_str());
+        let url = self.endpoint_url("api/pull");
         let builder = self.reqwest_client.post(url);
 
         #[cfg(feature = "headers")]
