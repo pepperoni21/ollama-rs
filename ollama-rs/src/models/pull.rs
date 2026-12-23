@@ -20,9 +20,6 @@ impl Ollama {
         model_name: String,
         allow_insecure: bool,
     ) -> crate::error::Result<PullModelStatusStream> {
-        use crate::error::{InternalOllamaError, OllamaError};
-        use tokio_stream::StreamExt;
-
         let request = PullModelRequest {
             model_name,
             allow_insecure,
@@ -41,48 +38,7 @@ impl Ollama {
             return Err(OllamaError::Other(res.text().await?));
         }
 
-        let mut stream = res.bytes_stream();
-
-        // Use async-stream to create a generator
-        let stream = async_stream::try_stream! {
-            let mut buffer = Vec::new();
-
-            while let Some(chunk) = stream.next().await {
-                let bytes = chunk.map_err(|e| OllamaError::Other(e.to_string()))?;
-                buffer.extend_from_slice(&bytes);
-
-                // Process all complete lines in the buffer
-                while let Some(i) = buffer.iter().position(|&b| b == b'\n') {
-                    // Split the buffer at the newline:
-                    // 'line' gets the data up to and including \n
-                    // 'buffer' keeps the rest
-                    let line_bytes: Vec<u8> = buffer.drain(..=i).collect();
-
-                    // Slice off the newline for parsing
-                    let line_slice = &line_bytes[..line_bytes.len() - 1]; // -1 because we know it ends in \n
-
-                    if line_slice.is_empty() {
-                        continue;
-                    }
-
-                    // Try parsing
-                    let res = serde_json::from_slice::<PullModelStatus>(line_slice);
-                    match res {
-                        Ok(res) => yield res,
-                        Err(e) => {
-                            // If parsing fails, check if it's an internal API error
-                            let err = serde_json::from_slice::<InternalOllamaError>(line_slice);
-                            match err {
-                                Ok(err) => Err(OllamaError::InternalError(err))?,
-                                Err(_) => Err::<(), OllamaError>(e.into())?,
-                            }
-                        }
-                    }
-                }
-            }
-        };
-
-        Ok(std::pin::Pin::from(Box::new(stream)))
+        Ok(Box::pin(crate::generation::ndjson::records(res)))
     }
     /// Pull a model with a single response, only the final status will be returned.
     /// - `model_name` - The name of the model to pull.
