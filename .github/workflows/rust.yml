@@ -47,6 +47,21 @@ jobs:
       - name: Build
         run: cargo build --verbose
 
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Actions Repository
+        uses: actions/checkout@v3
+
+      - name: Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v1.5.0
+        with:
+          toolchain: "stable"
+
+      - name: Run Tests
+        run: cargo test -p ollama-rs --verbose
+
   macros-tests:
     name: Macros Tests
     runs-on: ubuntu-latest

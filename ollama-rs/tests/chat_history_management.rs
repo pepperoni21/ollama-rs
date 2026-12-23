@@ -4,6 +4,7 @@ use ollama_rs::{
 };
 
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 async fn test_chat_history_accumulated() {
     let ollama = Ollama::default();
 

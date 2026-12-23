@@ -1,10 +1,13 @@
-.PHONY: fmt test prepare _ensure_ollama_create _ensure_ollama_model
+.PHONY: fmt test test-ci prepare _ensure_ollama_create _ensure_ollama_model
 
 fmt:
 	cargo fmt
 	cargo clippy --fix --allow-dirty
 
 test: prepare
+	cargo test -- --include-ignored
+
+test-ci:
 	cargo test
 
 prepare:

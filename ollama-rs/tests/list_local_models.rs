@@ -1,4 +1,5 @@
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 async fn test_list_local_models() {
     let ollama = ollama_rs::Ollama::default();
 

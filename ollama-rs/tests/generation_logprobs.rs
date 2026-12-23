@@ -8,6 +8,7 @@ const PROMPT: &str = "Say hello";
 const MODEL: &str = "llama2:latest";
 
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 async fn test_generation_with_logprobs() {
     let ollama = Ollama::default();
 
@@ -68,6 +69,7 @@ async fn test_generation_with_logprobs() {
 }
 
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 #[cfg(feature = "stream")]
 async fn test_generation_stream_with_logprobs() {
     let ollama = Ollama::default();

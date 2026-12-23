@@ -2,6 +2,7 @@
 use modelfile::modelfile::{Instruction, Parameter};
 
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 async fn test_show_model_info() {
     let ollama = ollama_rs::Ollama::default();
 
@@ -15,6 +16,7 @@ async fn test_show_model_info() {
 
 #[cfg(feature = "modelfile")]
 #[tokio::test]
+#[ignore = "requires a running Ollama server"]
 async fn test_model_info_modelfile_param_stop() {
     let ollama = ollama_rs::Ollama::default();
 
