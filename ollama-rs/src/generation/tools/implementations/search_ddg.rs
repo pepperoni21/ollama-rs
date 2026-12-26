@@ -5,6 +5,7 @@ use scraper::{Html, Selector};
 use std::error::Error;
 
 use serde::{Deserialize, Serialize};
+use url::Url;
 
 use crate::generation::tools::Tool;
 
@@ -50,8 +51,8 @@ impl DDGSearcher {
         &self,
         query: &str,
     ) -> Result<Vec<SearchResult>, Box<dyn Error + Send + Sync>> {
-        let url = format!("{}/html/?q={}", self.base_url, query);
-        let resp = self.client.get(&url).send().await?;
+        let url = Url::parse_with_params(&format!("{}/html/", self.base_url), [("q", query)])?;
+        let resp = self.client.get(url).send().await?;
         let body = resp.text().await?;
         self.parse(&body)
     }
@@ -152,5 +153,47 @@ mod tests {
                 snippet: "Test your Internet connection and network performance with Cloudflare's global edge network. See your download, upload, latency, jitter, packet loss and network quality score.".into()
             }
         );
+    }
+
+    #[tokio::test]
+    async fn search_sends_the_whole_query() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        for query in [
+            "AT&T #5g",
+            "C++ 100%25",
+            "a=b&kl=de-de",
+            "caf\u{e9} \u{1f980}",
+        ] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = listener.local_addr().unwrap();
+            let server = tokio::spawn(async move {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let mut request = [0; 4096];
+                let n = socket.read(&mut request).await.unwrap();
+                socket
+                    .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
+                    .await
+                    .unwrap();
+                String::from_utf8_lossy(&request[..n])
+                    .split(' ')
+                    .nth(1)
+                    .unwrap()
+                    .to_string()
+            });
+
+            let ddg = DDGSearcher {
+                base_url: format!("http://{addr}"),
+                ..Default::default()
+            };
+            assert!(ddg.search(query).await.unwrap().is_empty());
+
+            let url = Url::parse(&format!("http://{addr}{}", server.await.unwrap())).unwrap();
+            assert_eq!(url.path(), "/html/");
+            assert_eq!(
+                url.query_pairs().into_owned().collect::<Vec<_>>(),
+                [("q".to_string(), query.to_string())]
+            );
+        }
     }
 }
