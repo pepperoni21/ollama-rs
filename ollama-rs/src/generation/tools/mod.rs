@@ -44,18 +44,24 @@ impl<T: Tool> ToolHolder for T {
         Box::pin(async move {
             // Json returned from the model can sometimes be in different formats, see https://github.com/pepperoni21/ollama-rs/issues/210
             // This is a work-around for this issue.
-            let param_value = match serde_json::from_value(parameters.clone()) {
+            let wrapped = match serde_json::from_value(parameters.clone()) {
                 // We first try with the ToolCallFunction format
                 Ok(ToolCallFunction {
-                    name: _, arguments, ..
-                }) => arguments,
-                Err(_err) => match serde_json::from_value::<ToolInfo>(parameters.clone()) {
-                    Ok(ti) => ti.function.parameters.to_value(),
-                    Err(_err) => parameters,
-                },
+                    name, arguments, ..
+                }) => Some((name, arguments)),
+                Err(_err) => serde_json::from_value::<ToolInfo>(parameters.clone())
+                    .ok()
+                    .map(|ti| (ti.function.name, ti.function.parameters.to_value())),
             };
 
-            let param = serde_json::from_value(param_value)?;
+            let param = match wrapped {
+                Some((name, arguments)) if name == T::name() => serde_json::from_value(arguments)?,
+                // The tool can have parameters called `name` and `arguments` itself,
+                // so with another name the parameters are first tried as they are.
+                Some((_, arguments)) => serde_json::from_value(parameters)
+                    .or_else(|_err| serde_json::from_value(arguments))?,
+                None => serde_json::from_value(parameters)?,
+            };
 
             T::call(self, param).await
         })
@@ -124,4 +130,64 @@ pub struct ToolCallFunction {
     // FIXME
     #[serde(alias = "parameters")]
     pub arguments: Value,
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[derive(Deserialize, JsonSchema)]
+    struct ProgramParams {
+        name: String,
+        arguments: Vec<String>,
+    }
+
+    struct RunProgram;
+
+    impl Tool for RunProgram {
+        type Params = ProgramParams;
+
+        fn name() -> &'static str {
+            "run_program"
+        }
+
+        fn description() -> &'static str {
+            "Runs a program."
+        }
+
+        async fn call(&mut self, params: ProgramParams) -> Result<String> {
+            Ok(format!("{} {}", params.name, params.arguments.join(" ")))
+        }
+    }
+
+    #[tokio::test]
+    async fn call_keeps_parameters_named_like_a_tool_call() {
+        let parameters = json!({"name": "ls", "arguments": ["-l", "src"]});
+
+        let result = ToolHolder::call(&mut RunProgram, parameters).await;
+
+        assert_eq!(result.unwrap(), "ls -l src");
+    }
+
+    #[tokio::test]
+    async fn call_unwraps_a_tool_call_in_the_parameters() {
+        let arguments = json!({"name": "ls", "arguments": ["-l", "src"]});
+        let cases = [
+            json!({"name": "run_program", "arguments": arguments}),
+            json!({"name": "run_program", "parameters": arguments}),
+            json!({"name": "Run program", "parameters": arguments}),
+            json!({
+                "type": "function",
+                "function": {"name": "run_program", "description": "", "parameters": arguments},
+            }),
+        ];
+
+        for parameters in cases {
+            let result = ToolHolder::call(&mut RunProgram, parameters.clone()).await;
+
+            assert_eq!(result.unwrap(), "ls -l src", "parameters {parameters}");
+        }
+    }
 }
