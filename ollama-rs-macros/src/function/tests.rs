@@ -116,6 +116,75 @@ impl ::ollama_rs::generation::tools::Tool for hello_world {
 }
 
 #[test]
+fn expands_function_with_mixed_mut_arguments() {
+    let output = expand(quote! {
+        /// Dummy
+        ///
+        /// * one - Arg one
+        /// * two - Arg two
+        /// * three - Arg three
+        async fn dummy(
+            mut one: String,
+            two: i32,
+            mut three: bool,
+        ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
+            one.truncate(3);
+            three = true;
+            Ok(format!("{} {} {}", one, two, three))
+        }
+    });
+
+    let expected = r#"#[doc(hidden)]
+mod __dummy_data {
+    #[allow(unused_imports)]
+    use super::*;
+    use ollama_rs::re_exports::schemars;
+    use ollama_rs::re_exports::serde;
+    #[doc(hidden)]
+    #[allow(non_camel_case_types, missing_docs)]
+    #[derive(serde::Deserialize, schemars::JsonSchema)]
+    #[serde(crate = "ollama_rs::re_exports::serde")]
+    pub struct __dummy__Params {
+        ///Arg one
+        pub one: String,
+        ///Arg two
+        pub two: i32,
+        ///Arg three
+        pub three: bool,
+    }
+}
+#[allow(non_camel_case_types)]
+struct dummy;
+impl ::ollama_rs::generation::tools::Tool for dummy {
+    type Params = __dummy_data::__dummy__Params;
+    #[inline]
+    fn name() -> &'static str {
+        "dummy"
+    }
+    #[inline]
+    fn description() -> &'static str {
+        "Dummy"
+    }
+    async fn call(
+        &mut self,
+        Self::Params { mut one, two, mut three }: Self::Params,
+    ) -> ::std::result::Result<
+        ::std::string::String,
+        ::std::boxed::Box<dyn ::std::error::Error + Send + Sync>,
+    > {
+        {
+            one.truncate(3);
+            three = true;
+            Ok(format!("{} {} {}", one, two, three))
+        }
+    }
+}
+"#;
+
+    assert_eq!(output, expected);
+}
+
+#[test]
 fn expands_function_with_multiple_arguments() {
     let output = expand(quote! {
         /// Dummy

@@ -3,10 +3,9 @@
 use std::collections::HashMap;
 
 use proc_macro2::TokenStream as TokenStream2;
-use quote::{quote_spanned, ToTokens};
+use quote::{quote, quote_spanned, ToTokens};
 use syn::{
-    spanned::Spanned as _, Error, Expr, ExprLit, FnArg, Ident, ItemFn, Lit, Meta, MetaNameValue,
-    Pat, Type,
+    Error, Expr, ExprLit, FnArg, Ident, ItemFn, Lit, Meta, MetaNameValue, Pat, Type, spanned::Spanned as _,
 };
 
 pub(crate) fn function_impl(_attr: TokenStream2, value: TokenStream2) -> TokenStream2 {
@@ -82,7 +81,14 @@ fn build_tool_impl(
     let function_description = &docs.description;
 
     let function_params_struct_name = &params_struct.name;
-    let function_params_struct_field_names = params_struct.fields.iter().map(|field| &field.name);
+    let function_params_struct_field_names = params_struct.fields.iter().map(|field| {
+        let name = &field.name;
+        if field.is_mut { 
+            quote!(mut #name) 
+        } else { 
+            quote!(#name)
+        }
+    });
 
     quote_spanned!(input.span() =>
         impl ::ollama_rs::generation::tools::Tool for #function_name {
@@ -141,6 +147,7 @@ struct ParamsStruct {
 struct ParamsField {
     name: Ident,
     ty: Type,
+    is_mut: bool,
     docs: String,
 }
 
@@ -180,6 +187,7 @@ fn prepare_params_struct_fields(
                 ));
             };
             let name_str = name.ident.to_string();
+            let is_mut = name.mutability.is_some();
             let docs = docs
                 .parameter_docs
                 .get(&name_str)
@@ -189,6 +197,7 @@ fn prepare_params_struct_fields(
             Ok(ParamsField {
                 name: name.ident.clone(),
                 ty: *pat_type.ty.clone(),
+                is_mut,
                 docs,
             })
         })
