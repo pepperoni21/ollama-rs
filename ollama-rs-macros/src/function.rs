@@ -5,7 +5,8 @@ use std::collections::HashMap;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::{quote, quote_spanned, ToTokens};
 use syn::{
-    Error, Expr, ExprLit, FnArg, Ident, ItemFn, Lit, Meta, MetaNameValue, Pat, Type, spanned::Spanned as _,
+    spanned::Spanned as _, Error, Expr, ExprLit, FnArg, Ident, ItemFn, Lit, Meta, MetaNameValue,
+    Pat, Type,
 };
 
 pub(crate) fn function_impl(_attr: TokenStream2, value: TokenStream2) -> TokenStream2 {
@@ -83,9 +84,9 @@ fn build_tool_impl(
     let function_params_struct_name = &params_struct.name;
     let function_params_struct_field_names = params_struct.fields.iter().map(|field| {
         let name = &field.name;
-        if field.is_mut { 
-            quote!(mut #name) 
-        } else { 
+        if field.is_mut {
+            quote!(mut #name)
+        } else {
             quote!(#name)
         }
     });
